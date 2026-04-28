@@ -6,52 +6,94 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
-body{font-family:Arial;background:#f4f6f8;margin:0;padding:20px}
-h1{margin:0 0 20px}
+body{margin:0;font-family:Arial;background:#f4f6f8}
+header{background:#172033;color:white;padding:15px}
+nav{background:white;padding:10px}
+nav button{margin:4px;padding:8px 12px;cursor:pointer}
+section{display:none;padding:20px}
+section.active{display:block}
 .box{background:white;padding:15px;margin-bottom:15px;border-radius:10px}
-button{padding:6px 10px;margin:2px;cursor:pointer}
-table{width:100%;border-collapse:collapse;margin-top:10px}
+table{width:100%;border-collapse:collapse}
 td,th{border:1px solid #ddd;padding:6px}
 th{background:#eee}
+.login{max-width:400px;margin:100px auto;background:white;padding:20px}
 </style>
 </head>
 
 <body>
 
-<h1>포러스메디 내부관리</h1>
-
-<div class="box">
-<h3>로그인</h3>
-<input id="email" placeholder="이메일">
-<input id="password" type="password" placeholder="비밀번호">
+<div id="loginPage" class="login">
+<h2>로그인</h2>
+<input id="email"><br><br>
+<input id="password" type="password"><br><br>
 <button onclick="login()">로그인</button>
 </div>
 
+<div id="app" style="display:none">
+
+<header>포러스메디 내부관리</header>
+
+<nav>
+<button onclick="tab('partners')">거래처</button>
+<button onclick="tab('items')">기초자재</button>
+<button onclick="tab('trade')">매입매출</button>
+<button onclick="tab('stats')">월간통계</button>
+<button onclick="tab('orders')">발주서</button>
+</nav>
+
+<!-- 거래처 -->
+<section id="partners">
 <div class="box">
-<h3>기초자재 입력</h3>
-<input id="name" placeholder="품명">
-<input id="spec" placeholder="규격">
-<input id="unit" placeholder="단위">
-<input id="buy" placeholder="매입가">
-<input id="sell" placeholder="매출가">
+<input id="pname" placeholder="거래처명">
+<button onclick="addPartner()">저장</button>
+</div>
+<table><tbody id="plist"></tbody></table>
+</section>
+
+<!-- 기초자재 -->
+<section id="items">
+<div class="box">
+<input id="iname" placeholder="품명">
+<input id="ispec" placeholder="규격">
 <button onclick="addItem()">저장</button>
 </div>
+<table><tbody id="ilist"></tbody></table>
+</section>
 
+<!-- 매입매출 -->
+<section id="trade">
 <div class="box">
-<h3>기초자재 목록</h3>
-<table>
-<thead>
-<tr>
-<th>품명</th>
-<th>규격</th>
-<th>단위</th>
-<th>매입가</th>
-<th>매출가</th>
-<th>관리</th>
-</tr>
-</thead>
-<tbody id="list"></tbody>
-</table>
+<select id="titem"></select>
+<input id="qty" placeholder="수량">
+<input id="price" placeholder="단가">
+<button onclick="addSale()">매출</button>
+<button onclick="addPurchase()">매입</button>
+</div>
+
+<button onclick="printSection('trade')">출력</button>
+
+<table><tbody id="sales"></tbody></table>
+</section>
+
+<!-- 통계 -->
+<section id="stats">
+<button onclick="printSection('stats')">출력</button>
+<div id="summary"></div>
+</section>
+
+<!-- 발주 -->
+<section id="orders">
+<div class="box">
+<select id="oitem"></select>
+<input id="oqty">
+<button onclick="addOrder()">발주추가</button>
+</div>
+
+<button onclick="printSection('orders')">발주서 출력</button>
+
+<div id="orderArea"></div>
+</section>
+
 </div>
 
 <script>
@@ -61,86 +103,92 @@ const client = supabase.createClient(
 "sb_publishable_D-5D0Nzp9w5E5kSfYdLmtg_KiT-nKEf"
 );
 
-let items=[];
+let items=[],sales=[],orders=[],partners=[];
 
 async function login(){
-const email=emailEl.value;
-const password=passwordEl.value;
-
-const {error}=await client.auth.signInWithPassword({email,password});
-
-if(error){
-alert("로그인 실패");
-}else{
-alert("로그인 성공");
+const {error}=await client.auth.signInWithPassword({
+email:email.value,
+password:password.value
+});
+if(error){alert(error.message);return;}
+loginPage.style.display="none";
+app.style.display="block";
 load();
 }
+
+function tab(id){
+document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
 }
 
 async function load(){
-const {data}=await client.from("items").select("*");
-items=data||[];
+items=(await client.from("items").select("*")).data||[];
+partners=(await client.from("partners").select("*")).data||[];
+sales=(await client.from("sales").select("*")).data||[];
+orders=(await client.from("orders").select("*")).data||[];
+
 render();
 }
 
-async function addItem(){
-const row={
-name:name.value,
-spec:spec.value,
-unit:unit.value,
-purchase_price:Number(buy.value),
-sales_price:Number(sell.value)
-};
-
-const {error}=await client.from("items").insert([row]);
-
-if(error){
-alert(error.message);
-}else{
-alert("저장 완료");
-load();
-}
-}
-
 function render(){
-list.innerHTML=items.map(i=>`
+
+ilist.innerHTML=items.map(i=>`
 <tr>
-<td>${i.name||""}</td>
+<td>${i.name}</td>
 <td>${i.spec||""}</td>
-<td>${i.unit||""}</td>
-<td>${i.purchase_price||0}</td>
-<td>${i.sales_price||0}</td>
 <td>
-<button onclick="editItem('${i.id}')">수정</button>
-<button onclick="deleteItem('${i.id}')">삭제</button>
+<button onclick="del('items','${i.id}')">삭제</button>
 </td>
-</tr>
-`).join("");
+</tr>`).join("");
+
+titem.innerHTML=items.map(i=>`<option value="${i.name}">${i.name}</option>`).join("");
+oitem.innerHTML=titem.innerHTML;
+
+sales.innerHTML=sales.map(s=>`
+<tr>
+<td>${s.name}</td>
+<td>${s.qty}</td>
+<td>${s.price}</td>
+<td><button onclick="del('sales','${s.id}')">삭제</button></td>
+</tr>`).join("");
+
+orderArea.innerHTML=orders.map(o=>`
+<div>${o.item_name} / ${o.qty}</div>`).join("");
+
 }
 
-async function deleteItem(id){
-if(!confirm("삭제할까요?")) return;
-
-const {error}=await client.from("items").delete().eq("id",id);
-
-if(error){
-alert(error.message);
-}else{
-alert("삭제 완료");
+async function addItem(){
+await client.from("items").insert([{name:iname.value,spec:ispec.value}]);
 load();
 }
+
+async function addSale(){
+await client.from("sales").insert([{name:titem.value,qty:qty.value,price:price.value}]);
+load();
 }
 
-function editItem(id){
-const item=items.find(i=>i.id===id);
+async function addPurchase(){
+await client.from("purchases").insert([{name:titem.value,qty:qty.value,price:price.value}]);
+alert("매입 저장됨");
+}
 
-name.value=item.name;
-spec.value=item.spec;
-unit.value=item.unit;
-buy.value=item.purchase_price;
-sell.value=item.sales_price;
+async function addOrder(){
+await client.from("orders").insert([{item_name:oitem.value,qty:oqty.value}]);
+load();
+}
 
-deleteItem(id);
+async function del(table,id){
+await client.from(table).delete().eq("id",id);
+load();
+}
+
+/* 🔥 핵심 출력 기능 */
+function printSection(id){
+const content=document.getElementById(id).innerHTML;
+const w=window.open("");
+w.document.write("<html><body>"+content+"</body></html>");
+w.print();
+w.close();
 }
 
 </script>
