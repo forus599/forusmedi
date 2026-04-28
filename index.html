@@ -4,324 +4,146 @@
 <meta charset="UTF-8">
 <title>포러스메디 내부관리</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-body{margin:0;font-family:Arial,"Noto Sans KR",sans-serif;background:#f4f6f8;color:#111}
-header{background:#172033;color:white;padding:18px 28px;display:flex;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:24px}
-nav{background:white;padding:10px 20px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
-nav button{margin:4px;padding:10px 16px;border:0;border-radius:8px;background:#e9edf3;cursor:pointer;font-weight:bold}
-nav button.active{background:#172033;color:white}
-section{display:none;padding:24px}
-section.active{display:block}
-.box{background:white;border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 4px 14px rgba(0,0,0,.07)}
-input,select,button{padding:9px;margin:4px}
-input,select{border:1px solid #ccc;border-radius:6px}
-button{cursor:pointer;font-weight:bold;border-radius:7px;border:0;background:#172033;color:white}
-button.gray{background:#6b7280}
-button.green{background:#15803d}
-button.red{background:#b91c1c}
-table{width:100%;border-collapse:collapse;background:white;margin-top:12px}
-th,td{border:1px solid #ddd;padding:8px;text-align:left}
-th{background:#eef1f5}
-.summary{display:flex;gap:15px;flex-wrap:wrap}
-.card{background:#172033;color:white;padding:18px;border-radius:12px;min-width:180px}
-.login{max-width:420px;margin:90px auto;background:white;padding:35px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.login input{width:95%;margin-bottom:12px}
-@media print{nav,header button,.no-print{display:none!important}body{background:white}section{display:block}.box{box-shadow:none}}
+body{font-family:Arial;background:#f4f6f8;margin:0;padding:20px}
+h1{margin:0 0 20px}
+.box{background:white;padding:15px;margin-bottom:15px;border-radius:10px}
+button{padding:6px 10px;margin:2px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td,th{border:1px solid #ddd;padding:6px}
+th{background:#eee}
 </style>
 </head>
+
 <body>
 
-<div id="loginPage" class="login">
-  <h1>포러스메디 내부관리</h1>
-  <p id="loginStatus">로그인 후 이용하세요.</p>
-  <input id="email" placeholder="이메일">
-  <input id="password" type="password" placeholder="비밀번호">
-  <button onclick="login()">로그인</button>
+<h1>포러스메디 내부관리</h1>
+
+<div class="box">
+<h3>로그인</h3>
+<input id="email" placeholder="이메일">
+<input id="password" type="password" placeholder="비밀번호">
+<button onclick="login()">로그인</button>
 </div>
 
-<div id="app" style="display:none">
-<header>
-  <h1>포러스메디 내부관리 시스템</h1>
-  <button onclick="logout()">로그아웃</button>
-</header>
+<div class="box">
+<h3>기초자재 입력</h3>
+<input id="name" placeholder="품명">
+<input id="spec" placeholder="규격">
+<input id="unit" placeholder="단위">
+<input id="buy" placeholder="매입가">
+<input id="sell" placeholder="매출가">
+<button onclick="addItem()">저장</button>
+</div>
 
-<nav class="no-print">
-  <button onclick="showTab('partners')" class="active">거래처</button>
-  <button onclick="showTab('items')">기초자재</button>
-  <button onclick="showTab('trade')">매입/매출</button>
-  <button onclick="showTab('stats')">월간통계</button>
-  <button onclick="showTab('orders')">발주서</button>
-</nav>
-
-<section id="partners" class="active">
-  <div class="box">
-    <h2>거래처 관리</h2>
-    <input id="pName" placeholder="거래처명">
-    <input id="pManager" placeholder="담당자">
-    <input id="pPhone" placeholder="연락처">
-    <input id="pBiz" placeholder="사업자번호">
-    <input id="pAddress" placeholder="주소" style="width:360px">
-    <input id="pMemo" placeholder="비고">
-    <button onclick="addPartner()">거래처 저장</button>
-  </div>
-  <div class="box">
-    <h2>거래처 목록</h2>
-    <table><thead><tr><th>거래처명</th><th>담당자</th><th>연락처</th><th>사업자번호</th><th>주소</th><th>비고</th></tr></thead><tbody id="partnerTable"></tbody></table>
-  </div>
-</section>
-
-<section id="items">
-  <div class="box">
-    <h2>기초자재</h2>
-    <input id="iName" placeholder="품명">
-    <input id="iSpec" placeholder="규격">
-    <input id="iUnit" placeholder="단위">
-    <input id="iPurchase" type="number" placeholder="매입가">
-    <input id="iSales" type="number" placeholder="매출가">
-    <select id="iVendor"></select>
-    <button onclick="addItem()">자재 저장</button>
-  </div>
-  <div class="box">
-    <h2>자재 목록</h2>
-    <table><thead><tr><th>품명</th><th>규격</th><th>단위</th><th>매입가</th><th>매출가</th><th>마진율</th><th>매입거래처</th></tr></thead><tbody id="itemTable"></tbody></table>
-  </div>
-</section>
-
-<section id="trade">
-  <div class="box">
-    <h2>매입 / 매출 입력</h2>
-    <input id="tradeDate" type="date">
-    <select id="tradeItem" onchange="fillItemPrice()"></select>
-    <input id="tradeQty" type="number" placeholder="수량">
-    <input id="tradePurchasePrice" type="number" placeholder="매입단가">
-    <input id="tradeSalesPrice" type="number" placeholder="매출단가">
-    <select id="tradePartner"></select>
-    <button onclick="savePurchase()">매입 저장</button>
-    <button onclick="saveSale()">매출 저장</button>
-  </div>
-
-  <div class="box no-print">
-    <button onclick="downloadPurchases()">매입 엑셀</button>
-    <button onclick="downloadSales()">매출 엑셀</button>
-    <button onclick="window.print()">프린트/PDF</button>
-  </div>
-
-  <div class="box">
-    <h2>매입 목록</h2>
-    <table><thead><tr><th>일자</th><th>품명</th><th>규격</th><th>수량</th><th>단가</th><th>금액</th><th>거래처</th></tr></thead><tbody id="purchaseTable"></tbody></table>
-  </div>
-
-  <div class="box">
-    <h2>매출 목록</h2>
-    <table><thead><tr><th>일자</th><th>품명</th><th>규격</th><th>수량</th><th>단가</th><th>금액</th><th>매출처</th></tr></thead><tbody id="saleTable"></tbody></table>
-  </div>
-</section>
-
-<section id="stats">
-  <div class="box">
-    <h2>월간통계</h2>
-    <select id="period" onchange="renderStats()">
-      <option value="day">일</option>
-      <option value="week">주</option>
-      <option value="month" selected>월</option>
-      <option value="year">년</option>
-    </select>
-    <button onclick="downloadStats()">월간통계 엑셀</button>
-    <button onclick="window.print()">프린트/PDF</button>
-  </div>
-  <div class="summary">
-    <div class="card">총 매입<br><strong id="totalPurchase">0원</strong></div>
-    <div class="card">총 매출<br><strong id="totalSales">0원</strong></div>
-    <div class="card">차익<br><strong id="profit">0원</strong></div>
-  </div>
-  <div class="box">
-    <h2>품목별 집계</h2>
-    <table><thead><tr><th>품명</th><th>매입수량</th><th>매입금액</th><th>매출수량</th><th>매출금액</th><th>차익</th></tr></thead><tbody id="statsTable"></tbody></table>
-  </div>
-</section>
-
-<section id="orders">
-  <div class="box">
-    <h2>발주서 작성</h2>
-    <select id="orderItem" onchange="fillOrderPrice()"></select>
-    <input id="orderQty" type="number" placeholder="발주수량">
-    <input id="orderPrice" type="number" placeholder="단가">
-    <button onclick="addOrder()">발주 추가</button>
-    <button onclick="printOrder()">발주서 출력/PDF</button>
-    <button onclick="downloadOrders()">발주서 엑셀</button>
-  </div>
-
-  <div class="box" id="orderPrintArea">
-    <h2 style="text-align:center">발 주 서</h2>
-    <p>발주처: 포러스메디</p>
-    <p>발주일자: <span id="orderDateText"></span></p>
-    <table><thead><tr><th>품명</th><th>규격</th><th>수량</th><th>단가</th><th>금액</th><th>거래처</th></tr></thead><tbody id="orderTable"></tbody></table>
-    <h3 style="text-align:right">합계: <span id="orderTotal">0원</span></h3>
-  </div>
-</section>
+<div class="box">
+<h3>기초자재 목록</h3>
+<table>
+<thead>
+<tr>
+<th>품명</th>
+<th>규격</th>
+<th>단위</th>
+<th>매입가</th>
+<th>매출가</th>
+<th>관리</th>
+</tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
 </div>
 
 <script>
-const client = window.supabase.createClient(
-  "https://pujhrctlivgmfgzrzgoo.supabase.co",
-  "sb_publishable_D-5D0Nzp9w5E5kSfYdLmtg_KiT-nKEf"
+
+const client = supabase.createClient(
+"https://pujhrctlivgmfgzrzgoo.supabase.co",
+"sb_publishable_D-5D0Nzp9w5E5kSfYdLmtg_KiT-nKEf"
 );
 
-let partners=[], items=[], purchases=[], sales=[], orders=[];
-
-const today = new Date().toISOString().slice(0,10);
-document.getElementById("tradeDate").value = today;
-document.getElementById("orderDateText").innerText = today;
-
-function won(v){return Number(v||0).toLocaleString("ko-KR")+"원"}
+let items=[];
 
 async function login(){
-  const email=document.getElementById("email").value;
-  const password=document.getElementById("password").value;
-  const {error}=await client.auth.signInWithPassword({email,password});
-  if(error){alert("로그인 실패: "+error.message);return;}
-  document.getElementById("loginPage").style.display="none";
-  document.getElementById("app").style.display="block";
-  await loadAll();
+const email=emailEl.value;
+const password=passwordEl.value;
+
+const {error}=await client.auth.signInWithPassword({email,password});
+
+if(error){
+alert("로그인 실패");
+}else{
+alert("로그인 성공");
+load();
+}
 }
 
-async function logout(){
-  await client.auth.signOut();
-  location.reload();
-}
-
-function showTab(id){
-  document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
-  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
-  document.getElementById(id).classList.add("active");
-  event.target.classList.add("active");
-  if(id==="stats") renderStats();
-}
-
-async function loadAll(){
-  partners=(await client.from("partners").select("*").order("created_at",{ascending:false})).data||[];
-  items=(await client.from("items").select("*").order("created_at",{ascending:false})).data||[];
-  purchases=(await client.from("purchases").select("*").order("created_at",{ascending:false})).data||[];
-  sales=(await client.from("sales").select("*").order("created_at",{ascending:false})).data||[];
-  orders=(await client.from("orders").select("*").order("created_at",{ascending:false})).data||[];
-  renderAll();
-}
-
-function renderAll(){
-  renderPartners();renderItems();renderSelects();renderPurchases();renderSales();renderOrders();renderStats();
-}
-
-async function addPartner(){
-  const row={name:pName.value,manager:pManager.value,phone:pPhone.value,business_no:pBiz.value,address:pAddress.value,memo:pMemo.value};
-  const {error}=await client.from("partners").insert([row]);
-  if(error)return alert(error.message);
-  alert("거래처 저장 완료"); await loadAll();
-}
-
-function renderPartners(){
-  partnerTable.innerHTML=partners.map(p=>`<tr><td>${p.name||""}</td><td>${p.manager||""}</td><td>${p.phone||""}</td><td>${p.business_no||""}</td><td>${p.address||""}</td><td>${p.memo||""}</td></tr>`).join("");
+async function load(){
+const {data}=await client.from("items").select("*");
+items=data||[];
+render();
 }
 
 async function addItem(){
-  const row={name:iName.value,spec:iSpec.value,unit:iUnit.value,purchase_price:Number(iPurchase.value),sales_price:Number(iSales.value),vendor:iVendor.value};
-  const {error}=await client.from("items").insert([row]);
-  if(error)return alert(error.message);
-  alert("자재 저장 완료"); await loadAll();
+const row={
+name:name.value,
+spec:spec.value,
+unit:unit.value,
+purchase_price:Number(buy.value),
+sales_price:Number(sell.value)
+};
+
+const {error}=await client.from("items").insert([row]);
+
+if(error){
+alert(error.message);
+}else{
+alert("저장 완료");
+load();
+}
 }
 
-function renderItems(){
-  itemTable.innerHTML=items.map(i=>{
-    const margin=i.sales_price?(((i.sales_price-i.purchase_price)/i.sales_price)*100).toFixed(1):0;
-    return `<tr><td>${i.name||""}</td><td>${i.spec||""}</td><td>${i.unit||""}</td><td>${won(i.purchase_price)}</td><td>${won(i.sales_price)}</td><td>${margin}%</td><td>${i.vendor||""}</td></tr>`;
-  }).join("");
+function render(){
+list.innerHTML=items.map(i=>`
+<tr>
+<td>${i.name||""}</td>
+<td>${i.spec||""}</td>
+<td>${i.unit||""}</td>
+<td>${i.purchase_price||0}</td>
+<td>${i.sales_price||0}</td>
+<td>
+<button onclick="editItem('${i.id}')">수정</button>
+<button onclick="deleteItem('${i.id}')">삭제</button>
+</td>
+</tr>
+`).join("");
 }
 
-function renderSelects(){
-  const partnerOptions=partners.map(p=>`<option value="${p.name}">${p.name}</option>`).join("");
-  iVendor.innerHTML=partnerOptions;
-  tradePartner.innerHTML=partnerOptions;
-  const itemOptions=items.map(i=>`<option value="${i.id}">${i.name} / ${i.spec||""}</option>`).join("");
-  tradeItem.innerHTML=itemOptions;
-  orderItem.innerHTML=itemOptions;
+async function deleteItem(id){
+if(!confirm("삭제할까요?")) return;
+
+const {error}=await client.from("items").delete().eq("id",id);
+
+if(error){
+alert(error.message);
+}else{
+alert("삭제 완료");
+load();
+}
 }
 
-function selectedItem(selectId){
-  return items.find(i=>i.id===document.getElementById(selectId).value);
+function editItem(id){
+const item=items.find(i=>i.id===id);
+
+name.value=item.name;
+spec.value=item.spec;
+unit.value=item.unit;
+buy.value=item.purchase_price;
+sell.value=item.sales_price;
+
+deleteItem(id);
 }
 
-function fillItemPrice(){
-  const i=selectedItem("tradeItem"); if(!i)return;
-  tradePurchasePrice.value=i.purchase_price||0;
-  tradeSalesPrice.value=i.sales_price||0;
-}
-
-function fillOrderPrice(){
-  const i=selectedItem("orderItem"); if(!i)return;
-  orderPrice.value=i.purchase_price||0;
-}
-
-async function savePurchase(){
-  const i=selectedItem("tradeItem"); if(!i)return alert("품목 선택 필요");
-  const row={name:i.name,spec:i.spec,qty:Number(tradeQty.value),price:Number(tradePurchasePrice.value),partner:tradePartner.value};
-  const {error}=await client.from("purchases").insert([row]);
-  if(error)return alert(error.message);
-  alert("매입 저장 완료"); await loadAll();
-}
-
-async function saveSale(){
-  const i=selectedItem("tradeItem"); if(!i)return alert("품목 선택 필요");
-  const row={name:i.name,spec:i.spec,qty:Number(tradeQty.value),price:Number(tradeSalesPrice.value),partner:tradePartner.value};
-  const {error}=await client.from("sales").insert([row]);
-  if(error)return alert(error.message);
-  alert("매출 저장 완료"); await loadAll();
-}
-
-function renderPurchases(){
-  purchaseTable.innerHTML=purchases.map(r=>`<tr><td>${new Date(r.created_at).toLocaleDateString("ko-KR")}</td><td>${r.name}</td><td>${r.spec||""}</td><td>${r.qty}</td><td>${won(r.price)}</td><td>${won(r.qty*r.price)}</td><td>${r.partner||""}</td></tr>`).join("");
-}
-
-function renderSales(){
-  saleTable.innerHTML=sales.map(r=>`<tr><td>${new Date(r.created_at).toLocaleDateString("ko-KR")}</td><td>${r.name}</td><td>${r.spec||""}</td><td>${r.qty}</td><td>${won(r.price)}</td><td>${won(r.qty*r.price)}</td><td>${r.partner||""}</td></tr>`).join("");
-}
-
-function renderStats(){
-  const totalP=purchases.reduce((s,r)=>s+Number(r.qty||0)*Number(r.price||0),0);
-  const totalS=sales.reduce((s,r)=>s+Number(r.qty||0)*Number(r.price||0),0);
-  totalPurchase.innerText=won(totalP); totalSales.innerText=won(totalS); profit.innerText=won(totalS-totalP);
-
-  const map={};
-  purchases.forEach(r=>{map[r.name]??={pq:0,pa:0,sq:0,sa:0};map[r.name].pq+=Number(r.qty);map[r.name].pa+=r.qty*r.price});
-  sales.forEach(r=>{map[r.name]??={pq:0,pa:0,sq:0,sa:0};map[r.name].sq+=Number(r.qty);map[r.name].sa+=r.qty*r.price});
-  statsTable.innerHTML=Object.entries(map).map(([name,v])=>`<tr><td>${name}</td><td>${v.pq}</td><td>${won(v.pa)}</td><td>${v.sq}</td><td>${won(v.sa)}</td><td>${won(v.sa-v.pa)}</td></tr>`).join("");
-}
-
-async function addOrder(){
-  const i=selectedItem("orderItem"); if(!i)return alert("품목 선택 필요");
-  const row={order_no:"PO-"+Date.now(),item_name:i.name,spec:i.spec,qty:Number(orderQty.value),price:Number(orderPrice.value),vendor:i.vendor};
-  const {error}=await client.from("orders").insert([row]);
-  if(error)return alert(error.message);
-  alert("발주 추가 완료"); await loadAll();
-}
-
-function renderOrders(){
-  let total=0;
-  orderTable.innerHTML=orders.map(r=>{total+=r.qty*r.price;return `<tr><td>${r.item_name}</td><td>${r.spec||""}</td><td>${r.qty}</td><td>${won(r.price)}</td><td>${won(r.qty*r.price)}</td><td>${r.vendor||""}</td></tr>`}).join("");
-  orderTotal.innerText=won(total);
-}
-
-function printOrder(){window.print()}
-
-function downloadCSV(rows,filename){
-  const csv=rows.map(r=>r.map(c=>`"${String(c??"").replaceAll('"','""')}"`).join(",")).join("\n");
-  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8;"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();
-}
-
-function downloadPurchases(){downloadCSV([["일자","품명","규격","수량","단가","금액","거래처"],...purchases.map(r=>[new Date(r.created_at).toLocaleDateString("ko-KR"),r.name,r.spec,r.qty,r.price,r.qty*r.price,r.partner])],"매입.csv")}
-function downloadSales(){downloadCSV([["일자","품명","규격","수량","단가","금액","거래처"],...sales.map(r=>[new Date(r.created_at).toLocaleDateString("ko-KR"),r.name,r.spec,r.qty,r.price,r.qty*r.price,r.partner])],"매출.csv")}
-function downloadStats(){downloadCSV([["품명","매입수량","매입금액","매출수량","매출금액","차익"],...Object.values(statsTable.querySelectorAll("tr")).map(tr=>[...tr.children].map(td=>td.innerText))],"월간통계.csv")}
-function downloadOrders(){downloadCSV([["품명","규격","수량","단가","금액","거래처"],...orders.map(r=>[r.item_name,r.spec,r.qty,r.price,r.qty*r.price,r.vendor])],"발주서.csv")}
 </script>
+
 </body>
 </html>
