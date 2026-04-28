@@ -3,9 +3,59 @@
 <head>
   <meta charset="UTF-8">
   <title>포러스메디 내부관리</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <h1>포러스메디 내부관리 시스템</h1>
-  <p>사이트 연결 성공</p>
+
+  <h3>로그인</h3>
+  <input id="email" placeholder="이메일"><br><br>
+  <input id="password" type="password" placeholder="비밀번호"><br><br>
+  <button onclick="login()">로그인</button>
+
+  <h3>매출 입력</h3>
+  <input id="name" placeholder="품명"><br><br>
+  <input id="qty" placeholder="수량"><br><br>
+  <input id="price" placeholder="금액"><br><br>
+  <button onclick="save()">저장</button>
+
+  <script>
+    const supabase = window.supabase.createClient(
+      "https://pujhrctlivgmfgzrzgoo.supabase.co",
+      "sb_publishable_D-5D0Nzp9w5E5kSfYdLmtg_KiT-nKEf"
+    );
+
+    async function login() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) {
+        alert("로그인 실패");
+      } else {
+        alert("로그인 성공");
+      }
+    }
+
+    async function save() {
+      const name = document.getElementById("name").value;
+      const qty = document.getElementById("qty").value;
+      const price = document.getElementById("price").value;
+
+      const { error } = await supabase.from("sales").insert([
+        { name, qty, price }
+      ]);
+
+      if (error) {
+        alert("저장 실패");
+      } else {
+        alert("저장 성공");
+      }
+    }
+  </script>
 </body>
 </html>
