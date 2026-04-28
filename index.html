@@ -4,72 +4,259 @@
   <meta charset="UTF-8">
   <title>포러스메디 내부관리</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f6f8; margin:0; padding:30px; }
+    h1 { margin-top:0; }
+    .box { background:white; padding:20px; margin-bottom:20px; border-radius:14px; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+    input, select, button { padding:9px; margin:4px; }
+    button { cursor:pointer; font-weight:bold; }
+    table { width:100%; border-collapse:collapse; background:white; margin-top:10px; }
+    th, td { border:1px solid #ddd; padding:8px; text-align:left; }
+    th { background:#eef1f5; }
+    .status { color:blue; font-weight:bold; }
+    .summary { display:flex; gap:15px; flex-wrap:wrap; }
+    .card { background:#172033; color:white; padding:18px; border-radius:12px; min-width:180px; }
+  </style>
 </head>
 <body>
-  <h1>포러스메디 내부관리 시스템</h1>
 
-  <p id="status" style="color:blue;">대기 중</p>
+<h1>포러스메디 내부관리 시스템</h1>
+<p id="status" class="status">대기 중</p>
 
-  <h3>로그인</h3>
-  <input id="email" placeholder="이메일"><br><br>
-  <input id="password" type="password" placeholder="비밀번호"><br><br>
-  <button id="loginBtn">로그인</button>
+<div class="box">
+  <h2>로그인</h2>
+  <input id="email" placeholder="이메일">
+  <input id="password" type="password" placeholder="비밀번호">
+  <button onclick="login()">로그인</button>
+</div>
 
-  <h3>매출 입력</h3>
-  <input id="name" placeholder="품명"><br><br>
-  <input id="qty" placeholder="수량"><br><br>
-  <input id="price" placeholder="금액"><br><br>
-  <button id="saveBtn">저장</button>
+<div class="box">
+  <h2>품목 등록</h2>
+  <input id="itemCode" placeholder="코드">
+  <input id="itemName" placeholder="품명">
+  <input id="itemSpec" placeholder="규격">
+  <input id="purchasePrice" type="number" placeholder="매입단가">
+  <input id="salesPrice" type="number" placeholder="매출단가">
+  <button onclick="addItem()">품목 저장</button>
+</div>
 
-  <script>
-    const status = document.getElementById("status");
+<div class="box">
+  <h2>매입 / 매출 입력</h2>
+  <select id="itemSelect" onchange="fillPrice()"></select>
+  <input id="qty" type="number" placeholder="수량">
+  <input id="price" type="number" placeholder="단가">
+  <button onclick="savePurchase()">매입 저장</button>
+  <button onclick="saveSale()">매출 저장</button>
+</div>
 
-    const client = window.supabase.createClient(
-      "https://pujhrctlivgmfgzrzgoo.supabase.co",
-      "sb_publishable_D-5D0Nzp9w5E5kSfYdLmtg_KiT-nKEf"
-    );
+<div class="box">
+  <h2>월간 총 실적</h2>
+  <div class="summary">
+    <div class="card">총 매입<br><strong id="totalPurchase">0원</strong></div>
+    <div class="card">총 매출<br><strong id="totalSales">0원</strong></div>
+    <div class="card">차익<br><strong id="profit">0원</strong></div>
+  </div>
+</div>
 
-    status.innerText = "Supabase 연결 준비 완료";
+<div class="box">
+  <h2>품목 목록</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>코드</th><th>품명</th><th>규격</th><th>매입단가</th><th>매출단가</th>
+      </tr>
+    </thead>
+    <tbody id="itemsTable"></tbody>
+  </table>
+</div>
 
-    document.getElementById("loginBtn").addEventListener("click", async () => {
-      status.innerText = "로그인 시도 중...";
+<div class="box">
+  <h2>매입 목록</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>일자</th><th>품명</th><th>수량</th><th>단가</th><th>금액</th>
+      </tr>
+    </thead>
+    <tbody id="purchasesTable"></tbody>
+  </table>
+</div>
 
-      const email = document.getElementById("email").value;
-      const password = document.getElementById("password").value;
+<div class="box">
+  <h2>매출 목록</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>일자</th><th>품명</th><th>수량</th><th>단가</th><th>금액</th>
+      </tr>
+    </thead>
+    <tbody id="salesTable"></tbody>
+  </table>
+</div>
 
-      const { data, error } = await client.auth.signInWithPassword({
-        email,
-        password
-      });
+<script>
+const client = window.supabase.createClient(
+  "https://pujhrctlivgmfgzrzgoo.supabase.co",
+  "sb_publishable_D-5D0Nzp9w5E5kSfYdLmtg_KiT-nKEf"
+);
 
-      if (error) {
-        status.innerText = "로그인 실패: " + error.message;
-        alert("로그인 실패: " + error.message);
-      } else {
-        status.innerText = "로그인 성공";
-        alert("로그인 성공");
-      }
-    });
+let items = [];
 
-    document.getElementById("saveBtn").addEventListener("click", async () => {
-      status.innerText = "저장 시도 중...";
+function won(v) {
+  return Number(v || 0).toLocaleString("ko-KR") + "원";
+}
 
-      const name = document.getElementById("name").value;
-      const qty = Number(document.getElementById("qty").value);
-      const price = Number(document.getElementById("price").value);
+function setStatus(msg) {
+  document.getElementById("status").innerText = msg;
+}
 
-      const { error } = await client.from("sales").insert([
-        { name, qty, price }
-      ]);
+async function login() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
 
-      if (error) {
-        status.innerText = "저장 실패: " + error.message;
-        alert("저장 실패: " + error.message);
-      } else {
-        status.innerText = "저장 성공";
-        alert("저장 성공");
-      }
-    });
-  </script>
+  const { error } = await client.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    setStatus("로그인 실패: " + error.message);
+    alert("로그인 실패: " + error.message);
+  } else {
+    setStatus("로그인 성공");
+    await loadAll();
+  }
+}
+
+async function addItem() {
+  const row = {
+    code: document.getElementById("itemCode").value,
+    name: document.getElementById("itemName").value,
+    spec: document.getElementById("itemSpec").value,
+    purchase_price: Number(document.getElementById("purchasePrice").value),
+    sales_price: Number(document.getElementById("salesPrice").value)
+  };
+
+  const { error } = await client.from("items").insert([row]);
+
+  if (error) {
+    alert("품목 저장 실패: " + error.message);
+  } else {
+    alert("품목 저장 성공");
+    await loadAll();
+  }
+}
+
+function fillPrice() {
+  const name = document.getElementById("itemSelect").value;
+  const item = items.find(i => i.name === name);
+  if (item) {
+    document.getElementById("price").value = item.sales_price || 0;
+  }
+}
+
+async function savePurchase() {
+  const name = document.getElementById("itemSelect").value;
+  const qty = Number(document.getElementById("qty").value);
+  const item = items.find(i => i.name === name);
+  const price = item ? Number(item.purchase_price) : Number(document.getElementById("price").value);
+
+  const { error } = await client.from("purchases").insert([{ name, qty, price }]);
+
+  if (error) {
+    alert("매입 저장 실패: " + error.message);
+  } else {
+    alert("매입 저장 성공");
+    await loadAll();
+  }
+}
+
+async function saveSale() {
+  const name = document.getElementById("itemSelect").value;
+  const qty = Number(document.getElementById("qty").value);
+  const price = Number(document.getElementById("price").value);
+
+  const { error } = await client.from("sales").insert([{ name, qty, price }]);
+
+  if (error) {
+    alert("매출 저장 실패: " + error.message);
+  } else {
+    alert("매출 저장 성공");
+    await loadAll();
+  }
+}
+
+async function loadAll() {
+  const itemRes = await client.from("items").select("*").order("created_at", { ascending:false });
+  const purchaseRes = await client.from("purchases").select("*").order("created_at", { ascending:false });
+  const salesRes = await client.from("sales").select("*").order("created_at", { ascending:false });
+
+  items = itemRes.data || [];
+  const purchases = purchaseRes.data || [];
+  const sales = salesRes.data || [];
+
+  renderItems(items);
+  renderSelect(items);
+  renderPurchases(purchases);
+  renderSales(sales);
+  renderSummary(purchases, sales);
+
+  setStatus("자료 불러오기 완료");
+}
+
+function renderSelect(list) {
+  const select = document.getElementById("itemSelect");
+  select.innerHTML = "";
+  list.forEach(i => {
+    const option = document.createElement("option");
+    option.value = i.name;
+    option.textContent = `${i.name} / ${i.spec || ""}`;
+    select.appendChild(option);
+  });
+}
+
+function renderItems(list) {
+  document.getElementById("itemsTable").innerHTML = list.map(i => `
+    <tr>
+      <td>${i.code || ""}</td>
+      <td>${i.name || ""}</td>
+      <td>${i.spec || ""}</td>
+      <td>${won(i.purchase_price)}</td>
+      <td>${won(i.sales_price)}</td>
+    </tr>
+  `).join("");
+}
+
+function renderPurchases(list) {
+  document.getElementById("purchasesTable").innerHTML = list.map(r => `
+    <tr>
+      <td>${new Date(r.created_at).toLocaleDateString("ko-KR")}</td>
+      <td>${r.name}</td>
+      <td>${r.qty}</td>
+      <td>${won(r.price)}</td>
+      <td>${won(r.qty * r.price)}</td>
+    </tr>
+  `).join("");
+}
+
+function renderSales(list) {
+  document.getElementById("salesTable").innerHTML = list.map(r => `
+    <tr>
+      <td>${new Date(r.created_at).toLocaleDateString("ko-KR")}</td>
+      <td>${r.name}</td>
+      <td>${r.qty}</td>
+      <td>${won(r.price)}</td>
+      <td>${won(r.qty * r.price)}</td>
+    </tr>
+  `).join("");
+}
+
+function renderSummary(purchases, sales) {
+  const totalPurchase = purchases.reduce((sum, r) => sum + Number(r.qty || 0) * Number(r.price || 0), 0);
+  const totalSales = sales.reduce((sum, r) => sum + Number(r.qty || 0) * Number(r.price || 0), 0);
+
+  document.getElementById("totalPurchase").innerText = won(totalPurchase);
+  document.getElementById("totalSales").innerText = won(totalSales);
+  document.getElementById("profit").innerText = won(totalSales - totalPurchase);
+}
+</script>
+
 </body>
 </html>
