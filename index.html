@@ -260,3 +260,40 @@ function renderSummary(purchases, sales) {
 
 </body>
 </html>
+<button onclick="downloadSales()">매출 엑셀</button>
+<button onclick="downloadPurchases()">매입 엑셀</button>
+function downloadSales() {
+  client.from("sales").select("*").then(res => {
+    const rows = res.data || [];
+
+    let csv = "품명,수량,단가,금액\n";
+
+    rows.forEach(r => {
+      csv += `${r.name},${r.qty},${r.price},${r.qty * r.price}\n`;
+    });
+
+    downloadFile(csv, "sales.csv");
+  });
+}
+
+function downloadPurchases() {
+  client.from("purchases").select("*").then(res => {
+    const rows = res.data || [];
+
+    let csv = "품명,수량,단가,금액\n";
+
+    rows.forEach(r => {
+      csv += `${r.name},${r.qty},${r.price},${r.qty * r.price}\n`;
+    });
+
+    downloadFile(csv, "purchases.csv");
+  });
+}
+
+function downloadFile(content, filename) {
+  const blob = new Blob(["\ufeff" + content], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
